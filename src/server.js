@@ -16,9 +16,24 @@ function wrap(fn) {
       return ok(await fn(args));
     } catch (e) {
       if (e instanceof YandexApiError || e?.name === 'ZodError') return fail(e.message);
-      return fail(`Unexpected error: ${e?.message || e}`);
+      return fail(describeError(e));
     }
   };
+}
+
+// Network failures from fetch() hide the real reason in e.cause; surface it with a hint.
+export function describeError(e) {
+  const c = e?.cause;
+  if (e?.message === 'fetch failed' || c) {
+    const code = c?.code || c?.errno || '';
+    const detail = [code, c?.message].filter(Boolean).join(' ');
+    let hint = 'Check your internet connection, VPN or proxy.';
+    if (/ENOTFOUND|EAI_AGAIN/.test(code)) hint = 'The Yandex host name could not be resolved: check internet/DNS, or turn the VPN off and try again.';
+    else if (/ECONNREFUSED|ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET/.test(code)) hint = 'The connection to Yandex was refused or dropped: a VPN, proxy or firewall is likely blocking it. Try with the VPN off.';
+    else if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY/.test(code)) hint = 'TLS certificate problem: a corporate proxy or antivirus may be intercepting HTTPS.';
+    return `Network error reaching Yandex${detail ? ` (${detail})` : ''}. ${hint}`;
+  }
+  return `Unexpected error: ${e?.message || e}`;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);

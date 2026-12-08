@@ -52,7 +52,7 @@ async function checkDirect(env) {
     const c = data.result?.Clients?.[0];
     return `✓ Connected to Yandex Direct${env.YANDEX_DIRECT_SANDBOX === 'true' ? ' SANDBOX' : ''}: account ${c?.Login}, currency ${c?.Currency}`;
   } catch (e) {
-    return `? Could not reach Yandex Direct to check the token (${e.message}). The config is saved anyway.`;
+    return `? Could not reach Yandex Direct to check the token (${[e.cause?.code, e.cause?.message || e.message].filter(Boolean).join(" ")}). Check internet, VPN or proxy. The config is saved anyway.`;
   }
 }
 

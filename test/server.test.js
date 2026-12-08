@@ -244,3 +244,15 @@ test('mergeKeywords keeps max count', () => {
   assert.equal(m.length, 1);
   assert.equal(m[0].count, 9);
 });
+
+test('network errors show the underlying cause', async () => {
+  const { call } = await connect(ENV, () => {
+    const err = new TypeError('fetch failed');
+    err.cause = Object.assign(new Error('getaddrinfo ENOTFOUND api.direct.yandex.com'), { code: 'ENOTFOUND' });
+    throw err;
+  });
+  const r = await call('direct_check_connection');
+  assert.ok(r.isError);
+  assert.match(r.text, /ENOTFOUND/);
+  assert.match(r.text, /VPN/);
+});
