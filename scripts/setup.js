@@ -79,7 +79,8 @@ async function main() {
     console.error('A Direct token is required. See README step 2.');
     process.exit(1);
   }
-  const sandbox = yes(await ask('Use the sandbox? Say yes if you only have test API access (Y/n)', { current: prev.YANDEX_DIRECT_SANDBOX === 'false' ? 'n' : '' }), true);
+  // Note: as of Dec 2026 api-sandbox.direct.yandex.com no longer resolves in DNS, so default to the live API.
+  const sandbox = yes(await ask('Use the Direct sandbox? (y/N; the sandbox address currently does not exist, so answer N)', { current: prev.YANDEX_DIRECT_SANDBOX === 'true' ? 'y' : '' }), false);
   env.YANDEX_DIRECT_SANDBOX = sandbox ? 'true' : 'false';
   const login = await ask('Client login of the ad account (Enter to skip; needed for agencies or if your login manages several accounts)', { current: prev.YANDEX_DIRECT_CLIENT_LOGIN });
   if (login) env.YANDEX_DIRECT_CLIENT_LOGIN = login;

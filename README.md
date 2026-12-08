@@ -39,7 +39,7 @@ You do this once, in your browser, signed in to the Yandex account that owns (or
 
 Agency accounts: also set `YANDEX_DIRECT_CLIENT_LOGIN` to the client's login.
 
-Sandbox: to try everything without touching the real account, set `YANDEX_DIRECT_SANDBOX=true` and enable the sandbox once in Direct under **Tools → API → Sandbox**.
+Sandbox: as of December 2026 the sandbox address `api-sandbox.direct.yandex.com` no longer exists in DNS, so `YANDEX_DIRECT_SANDBOX=true` won't work. Use the live API instead: everything this server creates is a draft and nothing is sent to moderation unless you allow it, so testing on the real account doesn't spend money. You need full (not test) API access for that.
 
 ## 3. Get Wordstat access (optional, for keyword research)
 
@@ -149,8 +149,8 @@ Send them the repo link. Each colleague follows steps 1–4 with **their own** Y
 
 - **spawn node ENOENT / server won't start**: Claude can't find Node. Use the full path from `which node` as `command` (or just run `npm run setup`).
 - **Error 53 (authorization)**: token is wrong or expired; get a new one.
-- **Error about API access / application not approved**: you only have test access; set `YANDEX_DIRECT_SANDBOX=true`.
-- **Sandbox errors**: create the sandbox first in Direct → Tools → API → Sandbox.
+- **Error about API access / application not approved**: your app only has test access. Since the sandbox is gone, wait for Yandex to approve full access (Direct → Tools → API shows the request status).
+- **Could not resolve host api-sandbox...**: the sandbox no longer exists; run `npm run setup` again and answer N to the sandbox question.
 - **Wrong account**: set `YANDEX_DIRECT_CLIENT_LOGIN`.
 
 ## Notes and limits

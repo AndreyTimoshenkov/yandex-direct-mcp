@@ -5,7 +5,6 @@
       "args": ["/ABSOLUTE/PATH/TO/yandex-direct-mcp/bin/yandex-direct-mcp.js"],
       "env": {
         "YANDEX_DIRECT_TOKEN": "paste-your-own-direct-oauth-token-here",
-        "YANDEX_DIRECT_SANDBOX": "true",
         "YANDEX_DIRECT_MAX_WEEKLY_BUDGET": "5000",
         "YANDEX_WORDSTAT_API_KEY": "paste-your-own-yandex-cloud-api-key-here",
         "YANDEX_CLOUD_FOLDER_ID": "b1g..."
