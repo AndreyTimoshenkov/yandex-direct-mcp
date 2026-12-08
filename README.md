@@ -54,7 +54,15 @@ If you get `PERMISSION_DENIED`, the role is missing or the folder ID has a typo 
 
 ## 4. Connect it to Claude
 
-**Claude Desktop**: Settings → Developer → Edit Config, and add (see `examples/claude_desktop_config.json`):
+**Easiest (Claude Desktop):** in the project folder run
+
+```bash
+npm run setup
+```
+
+It asks for your token in the terminal (typing is hidden), asks whether to use the sandbox (say yes if you only have test API access), optionally sets up Wordstat, writes everything into Claude Desktop's config with the correct Node path, keeps a `.bak` of your old config, and checks the token. Then quit Claude completely (Cmd+Q) and reopen it. Run it again any time to change settings.
+
+**By hand (Claude Desktop)**: Settings → Developer → Edit Config, and add (see `examples/claude_desktop_config.json`):
 
 ```json
 {
@@ -73,7 +81,7 @@ If you get `PERMISSION_DENIED`, the role is missing or the folder ID has a typo 
 }
 ```
 
-Restart Claude Desktop and ask: *"Check my Yandex Direct connection."*
+Use the full path from `which node` as `command` if you use nvm, edit the file in a code editor (TextEdit breaks the quotes), restart Claude Desktop and ask: *"Check my Yandex Direct connection."*
 
 **Claude Code**:
 
@@ -136,6 +144,14 @@ claude mcp add yandex-direct \
 ## Sharing with colleagues
 
 Send them the repo link. Each colleague follows steps 1–4 with **their own** Yandex login and their own tokens. If several people manage the same ad account, each still gets their own token (Yandex lets you add representatives to an account in Direct settings), so access can be revoked per person.
+
+## Troubleshooting
+
+- **spawn node ENOENT / server won't start**: Claude can't find Node. Use the full path from `which node` as `command` (or just run `npm run setup`).
+- **Error 53 (authorization)**: token is wrong or expired; get a new one.
+- **Error about API access / application not approved**: you only have test access; set `YANDEX_DIRECT_SANDBOX=true`.
+- **Sandbox errors**: create the sandbox first in Direct → Tools → API → Sandbox.
+- **Wrong account**: set `YANDEX_DIRECT_CLIENT_LOGIN`.
 
 ## Notes and limits
 
