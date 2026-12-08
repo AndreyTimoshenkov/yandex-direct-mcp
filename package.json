@@ -1,0 +1,15 @@
+{
+  "name": "yandex-direct-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Yandex Direct (campaigns, ad groups, keywords, text and image ads) and Yandex Wordstat keyword research, with guardrails against accidental spend.",
+  "type": "module",
+  "bin": { "yandex-direct-mcp": "bin/yandex-direct-mcp.js" },
+  "files": ["bin", "src", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node bin/yandex-direct-mcp.js", "test": "node --test test/*.test.js" },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.0.0"
+  }
+}
