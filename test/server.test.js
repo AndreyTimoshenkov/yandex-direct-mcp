@@ -59,15 +59,14 @@ test('missing token gives a clear error, not a crash', async () => {
   assert.match(r.text, /YANDEX_DIRECT_TOKEN is not set/);
 });
 
-test('sends auth headers and Client-Login, sandbox URL', async () => {
-  const { call, fetch } = await connect({ ...ENV, YANDEX_DIRECT_SANDBOX: 'true', YANDEX_DIRECT_CLIENT_LOGIN: 'client1' }, () => ({
+test('sends auth headers and Client-Login', async () => {
+  const { call, fetch } = await connect({ ...ENV, YANDEX_DIRECT_CLIENT_LOGIN: 'client1' }, () => ({
     json: { result: { Clients: [{ Login: 'x', Currency: 'RUB' }] } },
     headers: { Units: '10/39990/40000' },
   }));
   const r = await call('direct_check_connection');
-  assert.equal(r.data.sandbox, true);
   assert.equal(r.data.apiUnits, '10/39990/40000');
-  assert.equal(fetch.calls[0].url, 'https://api-sandbox.direct.yandex.com/json/v5/clients');
+  assert.equal(fetch.calls[0].url, 'https://api.direct.yandex.com/json/v5/clients');
   assert.equal(fetch.calls[0].headers.Authorization, 'Bearer tok');
   assert.equal(fetch.calls[0].headers['Client-Login'], 'client1');
   assert.ok(!r.text.includes('tok"'), 'token never returned');

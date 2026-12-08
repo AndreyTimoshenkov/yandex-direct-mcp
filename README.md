@@ -31,7 +31,7 @@ Note the full path of the folder (run `pwd`). You'll need it below.
 You do this once, in your browser, signed in to the Yandex account that owns (or manages) the ad account.
 
 1. **Register an app.** Open [oauth.yandex.ru/client/new](https://oauth.yandex.ru/client/new), choose **For API access or debugging**, give it any name (e.g. "My Direct MCP"), and under **Data access** add **Using the Yandex Direct API (direct:api)**. Create it and copy the **ClientID**.
-2. **Request API access.** In the Yandex Direct web interface open **Tools → API** and submit an access request for that ClientID ([how-to](https://yandex.ru/dev/direct/doc/ru/access-request)). You first get *test* access, which only works with the sandbox. Full access is reviewed by Yandex and can take a few days.
+2. **Request API access.** In the Yandex Direct web interface open **Tools → API** and submit an access request for that ClientID ([how-to](https://yandex.ru/dev/direct/doc/ru/access-request)). Choose **full** access. Yandex reviews it, usually within hours to a couple of days. If it's rejected as a duplicate of another app's description, give the app a distinctive name and resubmit with a short note.
 3. **Get the token.** Open
    `https://oauth.yandex.ru/authorize?response_type=token&client_id=YOUR_CLIENT_ID`
    click **Allow**, and copy the token from the page.
@@ -39,7 +39,7 @@ You do this once, in your browser, signed in to the Yandex account that owns (or
 
 Agency accounts: also set `YANDEX_DIRECT_CLIENT_LOGIN` to the client's login.
 
-Sandbox: as of December 2026 the sandbox address `api-sandbox.direct.yandex.com` no longer exists in DNS, so `YANDEX_DIRECT_SANDBOX=true` won't work. Use the live API instead: everything this server creates is a draft and nothing is sent to moderation unless you allow it, so testing on the real account doesn't spend money. You need full (not test) API access for that.
+Testing: the server works directly with your live account. That's safe: everything it creates is a draft, and nothing is sent to moderation or spends money unless you allow it.
 
 ## 3. Get Wordstat access (optional, for keyword research)
 
@@ -60,7 +60,7 @@ If you get `PERMISSION_DENIED`, the role is missing or the folder ID has a typo 
 npm run setup
 ```
 
-It asks for your token in the terminal (typing is hidden), asks whether to use the sandbox (say yes if you only have test API access), optionally sets up Wordstat, writes everything into Claude Desktop's config with the correct Node path, keeps a `.bak` of your old config, and checks the token. Then quit Claude completely (Cmd+Q) and reopen it. Run it again any time to change settings.
+It asks for your token in the terminal (typing is hidden), optionally sets up Wordstat, writes everything into Claude Desktop's config with the correct Node path, keeps a `.bak` of your old config, and checks the token. Then quit Claude completely (Cmd+Q) and reopen it. Run it again any time to change settings.
 
 **By hand (Claude Desktop)**: Settings → Developer → Edit Config, and add (see `examples/claude_desktop_config.json`):
 
@@ -99,7 +99,6 @@ claude mcp add yandex-direct \
 |---|---|---|
 | `YANDEX_DIRECT_TOKEN` | for Direct tools | Your OAuth token |
 | `YANDEX_DIRECT_CLIENT_LOGIN` | agencies only | Client login to act on |
-| `YANDEX_DIRECT_SANDBOX` | no | `true` = use the Direct sandbox |
 | `YANDEX_DIRECT_MAX_WEEKLY_BUDGET` | no, recommended | Refuse campaigns with a weekly budget above this (account currency) |
 | `YANDEX_DIRECT_ALLOW_LAUNCH` | no | `true` = allow sending ads to moderation and resuming campaigns. Off by default |
 | `YANDEX_DIRECT_LANGUAGE` | no | Language of API messages: `en` (default) or `ru` |
@@ -125,7 +124,7 @@ claude mcp add yandex-direct \
 - `wordstat_find_region`: region IDs by name
 
 **Direct**
-- `direct_check_connection`: account, currency, sandbox and safety settings, API points left
+- `direct_check_connection`: account, currency, safety settings, API points left
 - `direct_find_regions`: region IDs by name (213 Moscow, 225 Russia, 0 everywhere)
 - `direct_list_campaigns`, `direct_create_campaign` (Unified Performance or classic Text campaign; WB_MAXIMUM_CLICKS, WB_MAXIMUM_CONVERSION_RATE, AVERAGE_CPC, AVERAGE_CPA)
 - `direct_suspend_campaigns`, `direct_resume_campaigns` (guarded)
@@ -149,8 +148,7 @@ Send them the repo link. Each colleague follows steps 1–4 with **their own** Y
 
 - **spawn node ENOENT / server won't start**: Claude can't find Node. Use the full path from `which node` as `command` (or just run `npm run setup`).
 - **Error 53 (authorization)**: token is wrong or expired; get a new one.
-- **Error about API access / application not approved**: your app only has test access. Since the sandbox is gone, wait for Yandex to approve full access (Direct → Tools → API shows the request status).
-- **Could not resolve host api-sandbox...**: the sandbox no longer exists; run `npm run setup` again and answer N to the sandbox question.
+- **Error 58 (incomplete registration)**: Yandex hasn't approved full API access for your app yet. Check Direct → Tools → API → My requests.
 - **Wrong account**: set `YANDEX_DIRECT_CLIENT_LOGIN`.
 
 ## Notes and limits

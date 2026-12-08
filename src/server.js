@@ -90,13 +90,12 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
 
   tool(
     'direct_check_connection',
-    'Check the Yandex Direct token works. Returns the account login, currency, whether this is the sandbox, safety settings and API points left.',
+    'Check the Yandex Direct token works. Returns the account login, currency, safety settings and API points left.',
     {},
     async () => {
       const r = await direct.call('clients', 'get', { FieldNames: ['Login', 'Currency', 'ClientId'] });
       return {
         account: r?.Clients?.[0],
-        sandbox: config.direct.sandbox,
         agencyClientLogin: config.direct.clientLogin || null,
         launchAllowed: config.direct.allowLaunch,
         maxWeeklyBudget: config.direct.maxWeeklyBudget ?? null,

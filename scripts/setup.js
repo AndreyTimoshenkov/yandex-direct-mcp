@@ -38,7 +38,7 @@ async function ask(question, { hidden = false, current } = {}) {
 const yes = (s, dflt) => (s === '' ? dflt : /^(y|yes|д|да)$/i.test(s));
 
 async function checkDirect(env) {
-  const base = env.YANDEX_DIRECT_SANDBOX === 'true' ? 'https://api-sandbox.direct.yandex.com' : 'https://api.direct.yandex.com';
+  const base = 'https://api.direct.yandex.com';
   const headers = { Authorization: `Bearer ${env.YANDEX_DIRECT_TOKEN}`, 'Accept-Language': 'en', 'Content-Type': 'application/json' };
   if (env.YANDEX_DIRECT_CLIENT_LOGIN) headers['Client-Login'] = env.YANDEX_DIRECT_CLIENT_LOGIN;
   try {
@@ -50,7 +50,7 @@ async function checkDirect(env) {
     const data = await res.json();
     if (data.error) return `✗ Yandex Direct answered: ${data.error.error_code} ${data.error.error_string}. ${data.error.error_detail || ''}`;
     const c = data.result?.Clients?.[0];
-    return `✓ Connected to Yandex Direct${env.YANDEX_DIRECT_SANDBOX === 'true' ? ' SANDBOX' : ''}: account ${c?.Login}, currency ${c?.Currency}`;
+    return `✓ Connected to Yandex Direct: account ${c?.Login}, currency ${c?.Currency}`;
   } catch (e) {
     return `? Could not reach Yandex Direct to check the token (${[e.cause?.code, e.cause?.message || e.message].filter(Boolean).join(" ")}). Check internet, VPN or proxy. The config is saved anyway.`;
   }
@@ -79,9 +79,6 @@ async function main() {
     console.error('A Direct token is required. See README step 2.');
     process.exit(1);
   }
-  // Note: as of Dec 2026 api-sandbox.direct.yandex.com no longer resolves in DNS, so default to the live API.
-  const sandbox = yes(await ask('Use the Direct sandbox? (y/N; the sandbox address currently does not exist, so answer N)', { current: prev.YANDEX_DIRECT_SANDBOX === 'true' ? 'y' : '' }), false);
-  env.YANDEX_DIRECT_SANDBOX = sandbox ? 'true' : 'false';
   const login = await ask('Client login of the ad account (Enter to skip; needed for agencies or if your login manages several accounts)', { current: prev.YANDEX_DIRECT_CLIENT_LOGIN });
   if (login) env.YANDEX_DIRECT_CLIENT_LOGIN = login;
   const cap = await ask('Max weekly budget per campaign, in account currency (Enter to skip)', { current: prev.YANDEX_DIRECT_MAX_WEEKLY_BUDGET });

@@ -12,13 +12,11 @@ function num(v) {
 }
 
 export function loadConfig(env = process.env) {
-  const sandbox = bool(env.YANDEX_DIRECT_SANDBOX, false);
   return {
     direct: {
       token: env.YANDEX_DIRECT_TOKEN?.trim() || '',
       clientLogin: env.YANDEX_DIRECT_CLIENT_LOGIN?.trim() || '',
-      sandbox,
-      baseUrl: sandbox ? 'https://api-sandbox.direct.yandex.com' : 'https://api.direct.yandex.com',
+      baseUrl: 'https://api.direct.yandex.com',
       language: env.YANDEX_DIRECT_LANGUAGE?.trim() || 'en',
       // Safety: launching ads (sending to moderation / resuming campaigns) is off unless explicitly enabled.
       allowLaunch: bool(env.YANDEX_DIRECT_ALLOW_LAUNCH, false),
