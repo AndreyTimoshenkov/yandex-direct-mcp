@@ -18,7 +18,7 @@ Each person runs it on their own computer with **their own** Yandex tokens. Toke
 You need [Node.js](https://nodejs.org) 18 or newer and git.
 
 ```bash
-git clone https://github.com/<owner>/yandex-direct-mcp.git
+git clone https://github.com/AndreyTimoshenkov/yandex-direct-mcp.git
 cd yandex-direct-mcp
 npm install
 npm test        # optional: runs offline tests, no tokens needed
@@ -135,7 +135,7 @@ claude mcp add yandex-direct \
 
 ## Sharing with colleagues
 
-Give them access to this repo. Each colleague follows steps 1–4 with **their own** Yandex login and their own tokens. If several people manage the same ad account, each still gets their own token (Yandex lets you add representatives to an account in Direct settings), so access can be revoked per person.
+Send them the repo link. Each colleague follows steps 1–4 with **their own** Yandex login and their own tokens. If several people manage the same ad account, each still gets their own token (Yandex lets you add representatives to an account in Direct settings), so access can be revoked per person.
 
 ## Notes and limits
 
