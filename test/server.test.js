@@ -255,3 +255,25 @@ test('network errors show the underlying cause', async () => {
   assert.match(r.text, /ENOTFOUND/);
   assert.match(r.text, /VPN/);
 });
+
+test('huge ad IDs survive round-trip exactly', async () => {
+  const big = '1929235356228824619';
+  const handler = (url, body) => {
+    if (body?.method === 'moderate') return { json: { result: { ModerateResults: [{ Id: 1 }] } } };
+    return { json: { result: { Ads: [{ Id: 1 }] } } };
+  };
+  // Raw fetch that returns the big number unquoted, like Yandex does.
+  const calls = [];
+  const raw = async (url, init) => {
+    calls.push(init.body);
+    return { ok: true, status: 200, headers: { get: () => null }, text: async () => `{"result":{"AddResults":[{"Id":${big}}]}}` };
+  };
+  const server = createServer(loadConfig({ ...ENV, YANDEX_DIRECT_ALLOW_LAUNCH: 'true' }), { fetchImpl: raw });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 't', version: '0' });
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const r = await client.callTool({ name: 'direct_create_sitelinks', arguments: { sitelinks: [{ title: 'a', href: 'https://e.com' }] } });
+  assert.equal(JSON.parse(r.content[0].text).sitelinkSetId, big);
+  await client.callTool({ name: 'direct_send_ads_to_moderation', arguments: { ad_ids: [big], confirm: true } });
+  assert.ok(calls[1].includes(`"Ids":[${big}]`), calls[1]);
+});

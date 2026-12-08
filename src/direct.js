@@ -9,6 +9,16 @@ export class YandexApiError extends Error {
   }
 }
 
+// Yandex IDs (e.g. ad IDs) can exceed JavaScript's safe integer range (2^53).
+// Incoming: wrap long integer literals in quotes before JSON.parse so they stay exact strings.
+// Outgoing: unquote long digit-only strings so Yandex receives them as numbers.
+export function parseJsonSafe(text) {
+  return JSON.parse(text.replace(/([:\[,]\s*)(-?\d{16,})(?=\s*[,\]}])/g, '$1"$2"'));
+}
+export function stringifyJsonSafe(obj) {
+  return JSON.stringify(obj).replace(/"(-?\d{16,})"/g, '$1');
+}
+
 export const toMicros = (amount) => Math.round(Number(amount) * 1_000_000);
 export const fromMicros = (micros) => (micros == null ? micros : Number(micros) / 1_000_000);
 
@@ -47,14 +57,14 @@ export class DirectClient {
     const res = await this.fetch(url, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ method, params }),
+      body: stringifyJsonSafe({ method, params }),
     });
     const units = res.headers?.get?.('Units');
     if (units) this.lastUnits = units; // "spent/remaining/daily limit"
     const text = await res.text();
     let data;
     try {
-      data = JSON.parse(text);
+      data = parseJsonSafe(text);
     } catch {
       throw new YandexApiError(`Yandex Direct returned non-JSON (HTTP ${res.status}): ${text.slice(0, 300)}`);
     }

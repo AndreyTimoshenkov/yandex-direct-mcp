@@ -3,6 +3,9 @@ import { basename } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { DirectClient, YandexApiError, buildStrategy } from './direct.js';
+
+// IDs may be larger than JavaScript can represent exactly, so accept them as strings too.
+const zId = z.union([z.number().int(), z.string().regex(/^\d+$/)]).transform((v) => (typeof v === 'string' && v.length < 16 ? Number(v) : v)).describe('ID (pass as a string if it has 16+ digits)');
 import { WordstatClient, DEVICES, mergeKeywords } from './wordstat.js';
 
 const VERSION = '0.1.0';
@@ -126,7 +129,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
     'direct_list_campaigns',
     'List campaigns in the account with their state and status.',
     {
-      ids: z.array(z.number().int()).optional().describe('Only these campaign IDs'),
+      ids: z.array(zId).optional().describe('Only these campaign IDs'),
       states: z.array(z.enum(['ON', 'OFF', 'SUSPENDED', 'ENDED', 'CONVERTED', 'ARCHIVED'])).optional(),
     },
     async ({ ids, states }) => {
@@ -161,7 +164,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
       goal_id: z.number().int().optional().describe('Metrica goal ID (conversion strategies)'),
       show_in_network: z.boolean().default(true).describe('Also show in the Yandex Advertising Network (sites and apps)'),
       negative_keywords: z.array(z.string()).optional().describe('Campaign-wide negative keywords, without the leading minus'),
-      metrica_counter_ids: z.array(z.number().int()).optional(),
+      metrica_counter_ids: z.array(zId).optional(),
     },
     async (a) => {
       if (a.strategy.startsWith('WB_') && !a.weekly_budget) throw new YandexApiError('weekly_budget is required for this strategy');
@@ -206,7 +209,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   tool(
     'direct_suspend_campaigns',
     'Pause (suspend) campaigns. Safe: stops spending.',
-    { campaign_ids: z.array(z.number().int()).min(1) },
+    { campaign_ids: z.array(zId).min(1) },
     async ({ campaign_ids }) => {
       const r = await direct.call('campaigns', 'suspend', { SelectionCriteria: { Ids: campaign_ids } });
       return DirectClient.splitResults(r?.SuspendResults);
@@ -216,7 +219,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   tool(
     'direct_resume_campaigns',
     'Resume suspended campaigns. This can start spending money: only call after the user explicitly confirms, and only works when YANDEX_DIRECT_ALLOW_LAUNCH=true.',
-    { campaign_ids: z.array(z.number().int()).min(1), confirm: z.boolean().optional() },
+    { campaign_ids: z.array(zId).min(1), confirm: z.boolean().optional() },
     async ({ campaign_ids, confirm }) => {
       requireLaunch(confirm, 'resuming campaigns');
       const r = await direct.call('campaigns', 'resume', { SelectionCriteria: { Ids: campaign_ids } });
@@ -230,7 +233,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   tool(
     'direct_list_ad_groups',
     'List ad groups in campaigns.',
-    { campaign_ids: z.array(z.number().int()).min(1) },
+    { campaign_ids: z.array(zId).min(1) },
     async ({ campaign_ids }) => {
       const r = await direct.call('adgroups', 'get', {
         SelectionCriteria: { CampaignIds: campaign_ids },
@@ -245,9 +248,9 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
     'direct_create_ad_group',
     'Create an ad group in a campaign. Region IDs come from direct_find_regions (0 = all regions, 225 = Russia, 213 = Moscow).',
     {
-      campaign_id: z.number().int(),
+      campaign_id: zId,
       name: z.string().min(1).max(255),
-      region_ids: z.array(z.number().int()).min(1),
+      region_ids: z.array(zId).min(1),
       negative_keywords: z.array(z.string()).optional(),
     },
     async (a) => {
@@ -270,7 +273,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
     'direct_add_keywords',
     'Add keywords (search phrases) to an ad group. Up to 200 per group. Use Yandex operators if needed: "quotes", !exact, +stopword, -negative.',
     {
-      ad_group_id: z.number().int(),
+      ad_group_id: zId,
       keywords: z.array(z.string().min(1).max(4096)).min(1).max(200),
     },
     async ({ ad_group_id, keywords }) => {
@@ -288,7 +291,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   tool(
     'direct_list_keywords',
     'List keywords in ad groups.',
-    { ad_group_ids: z.array(z.number().int()).min(1) },
+    { ad_group_ids: z.array(zId).min(1) },
     async ({ ad_group_ids }) => {
       const r = await direct.call('keywords', 'get', {
         SelectionCriteria: { AdGroupIds: ad_group_ids },
@@ -388,16 +391,17 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   tool(
     'direct_create_text_ad',
     'Create a text ad (optionally with an image) in an ad group. The ad is saved as a DRAFT and is not shown until sent to moderation. ' +
-      'Limits: title 56 chars, title2 30, text 81, max ~22 chars per word.',
+      'Limits: title 56 chars, title2 30, text 81, max ~22 chars per word. Note: Yandex now converts new text ads into combinatorial (responsive) ads and merges title2 into title. ' +
+      'Ad IDs are returned as strings when they are too long for JSON numbers; pass them back as strings.',
     {
-      ad_group_id: z.number().int(),
+      ad_group_id: zId,
       title: z.string().min(1).max(56),
       title2: z.string().max(30).optional(),
       text: z.string().min(1).max(81),
       href: z.string().url().describe('Landing page URL, can include UTM tags'),
       display_url_path: z.string().max(20).optional(),
       image_hash: z.string().optional().describe('AdImageHash from direct_upload_image'),
-      sitelink_set_id: z.number().int().optional(),
+      sitelink_set_id: zId.optional(),
     },
     async (a) => {
       const version = await versionForAdGroup(a.ad_group_id);
@@ -425,8 +429,8 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
     'direct_list_ads',
     'List ads in ad groups or campaigns, with moderation status.',
     {
-      ad_group_ids: z.array(z.number().int()).optional(),
-      campaign_ids: z.array(z.number().int()).optional(),
+      ad_group_ids: z.array(zId).optional(),
+      campaign_ids: z.array(zId).optional(),
     },
     async ({ ad_group_ids, campaign_ids }) => {
       if (!ad_group_ids?.length && !campaign_ids?.length) throw new YandexApiError('Give ad_group_ids or campaign_ids.');
@@ -446,7 +450,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   tool(
     'direct_send_ads_to_moderation',
     'Send draft ads to Yandex moderation. Once approved they start showing and spending money. Only call after the user explicitly confirms; works only when YANDEX_DIRECT_ALLOW_LAUNCH=true.',
-    { ad_ids: z.array(z.number().int()).min(1), confirm: z.boolean().optional() },
+    { ad_ids: z.array(zId).min(1), confirm: z.boolean().optional() },
     async ({ ad_ids, confirm }) => {
       requireLaunch(confirm, 'sending ads to moderation');
       const r = await direct.call('ads', 'moderate', { SelectionCriteria: { Ids: ad_ids } });
@@ -470,7 +474,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   // ---------------------------------------------------------------- Wordstat
 
   const devices = z.array(z.enum(DEVICES)).max(3).optional();
-  const regions = z.array(z.number().int()).max(100).optional().describe('Region IDs (same IDs as Direct, e.g. 225 Russia, 213 Moscow)');
+  const regions = z.array(zId).max(100).optional().describe('Region IDs (same IDs as Direct, e.g. 225 Russia, 213 Moscow)');
 
   tool(
     'wordstat_top_requests',

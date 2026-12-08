@@ -155,4 +155,6 @@ Send them the repo link. Each colleague follows steps 1–4 with **their own** Y
 
 - Built against Direct API v5 (v501 for Unified Performance campaigns) and Yandex Cloud Search API v2 Wordstat. Yandex changes these APIs from time to time; if a call fails, the error from Yandex is returned as is.
 - Each Direct call spends API points; `direct_check_connection` shows what's left.
+- Yandex no longer creates classic text ads: `direct_create_text_ad` ads are converted by Yandex into combinatorial (responsive) ads, and Title2 is merged into Title.
+- Some IDs (ads) are longer than JavaScript numbers allow; the server returns and accepts them as strings so they stay exact.
 - Not yet covered: statistics reports, bid adjustments, responsive (combinatorial) ads, video. `direct_api_get` can read most other objects.
