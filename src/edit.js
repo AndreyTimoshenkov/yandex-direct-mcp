@@ -32,6 +32,9 @@ export const idSchema = z
   .union([z.number().int().positive(), z.string().regex(/^\d{1,19}$/)])
   .describe('ID; pass long ad IDs as a string, exactly as listed');
 
+/** For tools that send the ID straight on: long IDs become BigInt, so they reach Yandex exact. */
+export const zId = idSchema.transform(toId);
+
 const negatives = {
   negative_keywords: z.array(z.string().min(1)).optional().describe('Replaces the whole list, without leading minuses; [] clears it'),
   add_negative_keywords: z.array(z.string().min(1)).optional().describe('Adds to the current list instead of replacing it'),
@@ -301,7 +304,7 @@ export function registerEditTools({ tool, direct, config, requireLaunch, account
       image_hashes: z.array(z.string().min(1)).max(5).optional().describe('AdImageHash values from direct_upload_image; [] removes all images'),
       href: z.string().url().optional(),
       display_url_path: z.string().max(20).optional(),
-      sitelink_set_id: z.number().int().positive().optional(),
+      sitelink_set_id: idSchema.optional(),
       confirm,
     },
     async (a) => {
@@ -317,7 +320,10 @@ export function registerEditTools({ tool, direct, config, requireLaunch, account
       if (a.image_hashes) ad.AdImageHashes = items(a.image_hashes);
       if (a.href !== undefined) ad.Href = a.href;
       if (a.display_url_path !== undefined) ad.DisplayUrlPath = a.display_url_path || null;
-      if (a.sitelink_set_id !== undefined) ad.SitelinkSetId = a.sitelink_set_id;
+      if (a.sitelink_set_id !== undefined) {
+        ad.SitelinkSetId = toId(a.sitelink_set_id);
+        wanted.sitelink_set_id = typeof ad.SitelinkSetId === 'bigint' ? String(ad.SitelinkSetId) : ad.SitelinkSetId;
+      }
       if (a.display_url_path === '') wanted.display_url_path = null;
       const warnings = await update('ads', 'Ads', { Id: toId(ad_id), ResponsiveAd: ad });
       return { adId: ad_id, ...compare(before, adView(await getAd(ad_id)), wanted), warnings };

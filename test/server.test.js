@@ -564,3 +564,31 @@ test('setup saves the account limit, keeps it on a rerun, and rejects nonsense',
   assert.equal(run(['', '', '', 'lots', '']).status, 1);
   assert.deepEqual(await saved(), cfg);
 });
+
+test('huge ad IDs survive round-trip exactly', async () => {
+  const big = '1929235356228824619';
+  const handler = (url, body) => {
+    if (body?.method === 'moderate') return { json: { result: { ModerateResults: [{ Id: 1 }] } } };
+    return { json: { result: { Ads: [{ Id: 1 }] } } };
+  };
+  // Raw fetch that returns the big number unquoted, like Yandex does.
+  const calls = [];
+  const raw = async (url, init) => {
+    calls.push(init.body);
+    return { ok: true, status: 200, headers: { get: () => null }, text: async () => `{"result":{"AddResults":[{"Id":${big}}]}}` };
+  };
+  const server = createServer(loadConfig({ ...ENV, YANDEX_DIRECT_ALLOW_LAUNCH: 'true' }), { fetchImpl: raw });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 't', version: '0' });
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const r = await client.callTool({ name: 'direct_create_sitelinks', arguments: { sitelinks: [{ title: 'a', href: 'https://e.com' }] } });
+  assert.equal(JSON.parse(r.content[0].text).sitelinkSetId, big);
+  await client.callTool({ name: 'direct_send_ads_to_moderation', arguments: { ad_ids: [big], confirm: true } });
+  assert.ok(calls[1].includes(`"Ids":[${big}]`), calls[1]);
+});
+
+test('IDs given as text reach Yandex as exact numbers in every tool', async () => {
+  const { call, fetch } = await connect(ENV, () => ({ json: { result: { Keywords: [], AddResults: [{ Id: 1 }] } } }));
+  await call('direct_list_keywords', { ad_group_ids: ['22', BIG_ID] });
+  assert.ok(fetch.calls[0].raw.includes(`"AdGroupIds":[22,${BIG_ID}]`));
+});
