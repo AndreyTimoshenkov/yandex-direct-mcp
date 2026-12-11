@@ -1,6 +1,6 @@
 {
   "name": "yandex-direct-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for Yandex Direct (campaigns, ad groups, keywords, text and image ads) and Yandex Wordstat keyword research, with guardrails against accidental spend.",
   "type": "module",
   "bin": { "yandex-direct-mcp": "bin/yandex-direct-mcp.js" },

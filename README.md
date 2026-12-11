@@ -100,6 +100,7 @@ claude mcp add yandex-direct \
 | `YANDEX_DIRECT_TOKEN` | for Direct tools | Your OAuth token |
 | `YANDEX_DIRECT_CLIENT_LOGIN` | agencies only | Client login to act on |
 | `YANDEX_DIRECT_MAX_WEEKLY_BUDGET` | no, recommended | Refuse campaigns with a weekly budget above this (account currency) |
+| `YANDEX_DIRECT_MAX_ACCOUNT_WEEKLY_BUDGET` | no, recommended | Refuse anything that takes the weekly budgets of all active, paused and draft campaigns above this in total |
 | `YANDEX_DIRECT_ALLOW_LAUNCH` | no | `true` = allow sending ads to moderation and resuming campaigns. Off by default |
 | `YANDEX_DIRECT_LANGUAGE` | no | Language of API messages: `en` (default) or `ru` |
 | `YANDEX_WORDSTAT_API_KEY` | for Wordstat | Yandex Cloud API key (or `YANDEX_WORDSTAT_IAM_TOKEN`) |
@@ -111,6 +112,9 @@ claude mcp add yandex-direct \
 - `direct_send_ads_to_moderation` and `direct_resume_campaigns` are **blocked** unless `YANDEX_DIRECT_ALLOW_LAUNCH=true`, and even then each call needs `confirm=true`, which Claude should only pass after you say yes.
 - `YANDEX_DIRECT_MAX_WEEKLY_BUDGET` stops a campaign with a bigger budget from being created at all.
 - Pausing (`direct_suspend_campaigns`) is always allowed.
+- The `direct_update_*` tools change only the fields given and return each one before and after. Editing anything in a **running** campaign is blocked the same way as launching.
+- The weekly budget cap also applies to edits.
+- `YANDEX_DIRECT_MAX_ACCOUNT_WEEKLY_BUDGET` caps all campaigns together when creating a campaign, raising a budget or launching. It limits planned budgets, not actual spending: changes made in Direct itself and unspent budget carried over by Yandex are not caught. For a hard stop, top up the account only by what you are ready to spend.
 - Amounts are in your account currency (e.g. rubles); the server converts to Yandex micro-units.
 - Tokens are read from the environment only, never returned by any tool, and never logged.
 
@@ -127,12 +131,15 @@ claude mcp add yandex-direct \
 - `direct_check_connection`: account, currency, safety settings, API points left
 - `direct_find_regions`: region IDs by name (213 Moscow, 225 Russia, 0 everywhere)
 - `direct_list_campaigns`, `direct_create_campaign` (Unified Performance or classic Text campaign; WB_MAXIMUM_CLICKS, WB_MAXIMUM_CONVERSION_RATE, AVERAGE_CPC, AVERAGE_CPA)
+- `direct_update_campaign`: name, weekly budget, negative keywords, Metrica counters, search placements (Maps and others), organization details and personalization, for Unified campaigns
 - `direct_suspend_campaigns`, `direct_resume_campaigns` (guarded)
 - `direct_list_ad_groups`, `direct_create_ad_group`
+- `direct_update_ad_group`: name, regions, negative keywords and autotargeting categories
 - `direct_add_keywords`, `direct_list_keywords`
 - `direct_upload_image` (from a file on your computer, a URL, or base64), `direct_list_images`
 - `direct_create_sitelinks`
 - `direct_create_text_ad` (with optional image and sitelinks), `direct_list_ads`
+- `direct_update_ad`: up to 7 titles, 3 texts and 5 images per combinatorial ad, plus link, display path and sitelinks
 - `direct_send_ads_to_moderation` (guarded)
 - `direct_api_get`: read-only access to any other Direct service
 
@@ -155,4 +162,6 @@ Send them the repo link. Each colleague follows steps 1–4 with **their own** Y
 
 - Built against Direct API v5 (v501 for Unified Performance campaigns) and Yandex Cloud Search API v2 Wordstat. Yandex changes these APIs from time to time; if a call fails, the error from Yandex is returned as is.
 - Each Direct call spends API points; `direct_check_connection` shows what's left.
-- Not yet covered: statistics reports, bid adjustments, responsive (combinatorial) ads, video. `direct_api_get` can read most other objects.
+- Ad IDs are longer than JavaScript numbers can hold, so they are returned as strings; pass them back exactly as shown.
+- Yandex now saves new text ads as combinatorial ads; add more titles, texts and images with `direct_update_ad`.
+- Not yet covered: statistics reports, bid adjustments, callouts, video. `direct_api_get` can read most other objects.

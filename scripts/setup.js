@@ -7,6 +7,7 @@ import { homedir, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import readline from 'node:readline';
+import { limit } from '../src/config.js';
 
 const SERVER_NAME = 'yandex-direct';
 const repoDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,6 +34,20 @@ async function ask(question, { hidden = false, current } = {}) {
   muted = false;
   const answer = done ? '' : String(value).trim();
   return answer || current || '';
+}
+
+// Asks again until the answer is blank or a positive number; "5 000" is read as 5000.
+async function askLimit(question, name, current) {
+  for (;;) {
+    const answer = (await ask(question, { current })).replace(/\s/g, '');
+    try {
+      limit(name, answer);
+      return answer;
+    } catch (e) {
+      console.log(e.message);
+      if (!process.stdin.isTTY) process.exit(1);
+    }
+  }
 }
 
 const yes = (s, dflt) => (s === '' ? dflt : /^(y|yes|д|да)$/i.test(s));
@@ -81,8 +96,13 @@ async function main() {
   }
   const login = await ask('Client login of the ad account (Enter to skip; needed for agencies or if your login manages several accounts)', { current: prev.YANDEX_DIRECT_CLIENT_LOGIN });
   if (login) env.YANDEX_DIRECT_CLIENT_LOGIN = login;
-  const cap = await ask('Max weekly budget per campaign, in account currency (Enter to skip)', { current: prev.YANDEX_DIRECT_MAX_WEEKLY_BUDGET });
-  if (cap) env.YANDEX_DIRECT_MAX_WEEKLY_BUDGET = cap;
+  for (const [name, question] of [
+    ['YANDEX_DIRECT_MAX_WEEKLY_BUDGET', 'Max weekly budget per campaign, in account currency (Enter to skip)'],
+    ['YANDEX_DIRECT_MAX_ACCOUNT_WEEKLY_BUDGET', 'Max weekly budget for the whole account, all campaigns together (Enter to skip)'],
+  ]) {
+    const cap = await askLimit(question, name, prev[name]);
+    if (cap) env[name] = cap;
+  }
   if (prev.YANDEX_DIRECT_ALLOW_LAUNCH) env.YANDEX_DIRECT_ALLOW_LAUNCH = prev.YANDEX_DIRECT_ALLOW_LAUNCH;
 
   if (yes(await ask('Set up Wordstat too? (y/N)', { current: prev.YANDEX_WORDSTAT_API_KEY ? 'y' : '' }), false)) {

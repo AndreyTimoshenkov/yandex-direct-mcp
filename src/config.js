@@ -5,10 +5,12 @@ function bool(v, dflt = false) {
   return ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase());
 }
 
-function num(v) {
-  if (v === undefined || v === '') return undefined;
+// A spending limit that cannot be read must stop the server, not quietly mean "no limit".
+export function limit(name, v) {
+  if (v === undefined || v.trim() === '') return undefined;
   const n = Number(v);
-  return Number.isFinite(n) ? n : undefined;
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`${name} must be a positive number such as 5000, not "${v}".`);
+  return n;
 }
 
 export function loadConfig(env = process.env) {
@@ -21,7 +23,9 @@ export function loadConfig(env = process.env) {
       // Safety: launching ads (sending to moderation / resuming campaigns) is off unless explicitly enabled.
       allowLaunch: bool(env.YANDEX_DIRECT_ALLOW_LAUNCH, false),
       // Optional cap on weekly budget per campaign, in account currency (e.g. rubles).
-      maxWeeklyBudget: num(env.YANDEX_DIRECT_MAX_WEEKLY_BUDGET),
+      maxWeeklyBudget: limit('YANDEX_DIRECT_MAX_WEEKLY_BUDGET', env.YANDEX_DIRECT_MAX_WEEKLY_BUDGET),
+      // Optional cap on the weekly budgets of all campaigns together.
+      maxAccountWeeklyBudget: limit('YANDEX_DIRECT_MAX_ACCOUNT_WEEKLY_BUDGET', env.YANDEX_DIRECT_MAX_ACCOUNT_WEEKLY_BUDGET),
     },
     wordstat: {
       apiKey: env.YANDEX_WORDSTAT_API_KEY?.trim() || '',

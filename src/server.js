@@ -2,10 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { DirectClient, YandexApiError, buildStrategy } from './direct.js';
+import { DirectClient, YandexApiError, buildStrategy, toId } from './direct.js';
+import { idSchema, registerEditTools } from './edit.js';
+import { createAccountBudget } from './budget.js';
 import { WordstatClient, DEVICES, mergeKeywords } from './wordstat.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 const ok = (data) => ({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] });
 const fail = (msg) => ({ content: [{ type: 'text', text: msg }], isError: true });
@@ -40,6 +42,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   const direct = new DirectClient(config.direct, fetchImpl);
+  const accountBudget = createAccountBudget(direct, config.direct.maxAccountWeeklyBudget);
   const wordstat = new WordstatClient(config.wordstat, fetchImpl);
   const server = new McpServer({ name: 'yandex-direct-mcp', version: VERSION });
 
@@ -49,13 +52,14 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   const readOnly = { readOnlyHint: true };
 
   // Cache campaign types so ad groups/ads in unified campaigns go to the v501 endpoint.
+  // Types are read through v501: v5 reports unified campaigns as TEXT_CAMPAIGN and combinatorial ads as TEXT_AD.
   const campaignTypeCache = new Map();
   async function campaignType(campaignId) {
     if (campaignTypeCache.has(campaignId)) return campaignTypeCache.get(campaignId);
     const r = await direct.call('campaigns', 'get', {
       SelectionCriteria: { Ids: [campaignId] },
       FieldNames: ['Id', 'Type'],
-    });
+    }, { version: 'v501' });
     const t = r?.Campaigns?.[0]?.Type;
     if (!t) throw new YandexApiError(`Campaign ${campaignId} not found`);
     campaignTypeCache.set(campaignId, t);
@@ -99,6 +103,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
         agencyClientLogin: config.direct.clientLogin || null,
         launchAllowed: config.direct.allowLaunch,
         maxWeeklyBudget: config.direct.maxWeeklyBudget ?? null,
+        maxAccountWeeklyBudget: config.direct.maxAccountWeeklyBudget ?? null,
         apiUnits: direct.lastUnits,
       };
     },
@@ -136,7 +141,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
       const r = await direct.call('campaigns', 'get', {
         SelectionCriteria: sc,
         FieldNames: ['Id', 'Name', 'Type', 'State', 'Status', 'StatusPayment', 'StartDate', 'EndDate', 'Currency'],
-      });
+      }, { version: 'v501' });
       return r?.Campaigns || [];
     },
     readOnly,
@@ -194,7 +199,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
         [a.type === 'TEXT' ? 'TextCampaign' : 'UnifiedCampaign']: block,
       };
       const version = a.type === 'UNIFIED' ? 'v501' : 'v5';
-      const r = await direct.call('campaigns', 'add', { Campaigns: [campaign] }, { version });
+      const r = await accountBudget.guarded({ amount: a.weekly_budget }, () => direct.call('campaigns', 'add', { Campaigns: [campaign] }, { version }));
       const res = DirectClient.splitResults(r?.AddResults);
       if (res.failed.length) throw new YandexApiError(`Campaign not created: ${res.failed[0].errors.join('; ')}`);
       const id = res.ok[0].id;
@@ -219,7 +224,7 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
     { campaign_ids: z.array(z.number().int()).min(1), confirm: z.boolean().optional() },
     async ({ campaign_ids, confirm }) => {
       requireLaunch(confirm, 'resuming campaigns');
-      const r = await direct.call('campaigns', 'resume', { SelectionCriteria: { Ids: campaign_ids } });
+      const r = await accountBudget.guarded({}, () => direct.call('campaigns', 'resume', { SelectionCriteria: { Ids: campaign_ids } }));
       return DirectClient.splitResults(r?.ResumeResults);
     },
     { destructiveHint: true },
@@ -437,7 +442,8 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
         SelectionCriteria: sc,
         FieldNames: ['Id', 'AdGroupId', 'CampaignId', 'State', 'Status', 'StatusClarification', 'Type'],
         TextAdFieldNames: ['Title', 'Title2', 'Text', 'Href', 'AdImageHash'],
-      });
+        ResponsiveAdFieldNames: ['Titles', 'Texts', 'Href', 'AdImages', 'SitelinkSetId', 'DisplayUrlPath'],
+      }, { version: 'v501' });
       return r?.Ads || [];
     },
     readOnly,
@@ -446,10 +452,10 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
   tool(
     'direct_send_ads_to_moderation',
     'Send draft ads to Yandex moderation. Once approved they start showing and spending money. Only call after the user explicitly confirms; works only when YANDEX_DIRECT_ALLOW_LAUNCH=true.',
-    { ad_ids: z.array(z.number().int()).min(1), confirm: z.boolean().optional() },
+    { ad_ids: z.array(idSchema).min(1), confirm: z.boolean().optional() },
     async ({ ad_ids, confirm }) => {
       requireLaunch(confirm, 'sending ads to moderation');
-      const r = await direct.call('ads', 'moderate', { SelectionCriteria: { Ids: ad_ids } });
+      const r = await accountBudget.guarded({}, () => direct.call('ads', 'moderate', { SelectionCriteria: { Ids: ad_ids.map(toId) } }));
       return DirectClient.splitResults(r?.ModerateResults);
     },
     { destructiveHint: true },
@@ -463,9 +469,17 @@ export function createServer(config, { fetchImpl = globalThis.fetch } = {}) {
       params: z.record(z.string(), z.any()).describe('Raw params, e.g. {"SelectionCriteria":{...},"FieldNames":[...]}'),
       version: z.enum(['v5', 'v501']).default('v5'),
     },
-    async ({ service, params, version }) => direct.call(service, 'get', params, { version }),
+    async ({ service, params, version }) => {
+      const sc = params.SelectionCriteria;
+      // Long IDs arrive as strings, as our own tools print them.
+      const ids = Object.entries(sc ?? {}).filter(([k, v]) => k.endsWith('Ids') && Array.isArray(v));
+      const fixed = Object.fromEntries(ids.map(([k, v]) => [k, v.map((id) => (/^\d{1,19}$/.test(id) ? toId(id) : id))]));
+      return direct.call(service, 'get', sc ? { ...params, SelectionCriteria: { ...sc, ...fixed } } : params, { version });
+    },
     readOnly,
   );
+
+  registerEditTools({ tool, direct, config, requireLaunch, accountBudget });
 
   // ---------------------------------------------------------------- Wordstat
 
